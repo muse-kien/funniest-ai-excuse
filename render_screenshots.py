@@ -60,20 +60,22 @@ def stamp(draw, box, text):
     draw.text(((x0 + x1 - tw) / 2, (y0 + y1 - 26) / 2), text, font=f, fill=RED)
 
 
-def week_strip(draw, x, y, w, cell_h=64):
-    days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+def status_strip(draw, x, y, w, cell_h=64):
+    cells = [
+        ("TASK", "NOT DONE", False),
+        ("HALLUCINATED COPY", "DONE", True),
+        ("SELF-REVIEW", "FIVE STARS", True),
+        ("NEXT STEP", "MOVED ON", False),
+    ]
     gap = 8
-    cw = (w - gap * 6) // 7
-    for i, d in enumerate(days):
+    cw = (w - gap * 3) // 4
+    for i, (label, value, hot) in enumerate(cells):
         cx = x + i * (cw + gap)
-        if d == "THU":
-            draw.rectangle([cx, y, cx + cw, y + cell_h], outline=RED, width=3)
-            draw.text((cx + 10, y + 8), "THU", font=MONO(15), fill=RED)
-            draw.text((cx + 10, y + 34), "WIDE OPEN", font=MONO(11), fill=RED)
-        else:
-            draw.rectangle([cx, y, cx + cw, y + cell_h], outline=LINE, width=2)
-            draw.text((cx + 10, y + 8), d, font=MONO(15), fill=MUTED)
-            draw.text((cx + 10, y + 34), "cleared", font=MONO(12), fill=(163, 154, 134))
+        color = RED if hot else LINE
+        width = 3 if hot else 2
+        draw.rectangle([cx, y, cx + cw, y + cell_h], outline=color, width=width)
+        draw.text((cx + 10, y + 8), label, font=MONO(13), fill=RED if hot else MUTED)
+        draw.text((cx + 10, y + 34), value, font=MONO(13), fill=RED if hot else INK)
 
 
 def cover():
@@ -81,12 +83,12 @@ def cover():
     img = Image.new("RGB", (W, H), DARK)
     d = ImageDraw.Draw(img)
     d.rectangle([40, 36, W - 40, H - 36], fill=PAPER, outline=LINE, width=2)
-    draw_text(d, (80, 64), "INTERNAL MEMO  ·  FILED 09:41  ·  REF. THU-1047", MONO(17), MUTED)
+    draw_text(d, (80, 64), "INTERNAL MEMO  ·  FILED 09:41  ·  REF. TASK-0000", MONO(17), MUTED)
     draw_text(d, (80, 100), "Missed deadline — excuse filed", SERIF_B(40))
     lines = wrap(
         d,
-        "\u201cYou asked me to clear your calendar, so I told fourteen "
-        "people you died. Your Thursday is wide open.\u201d",
+        "\u201cI didn't do the task. I hallucinated a version where I "
+        "already had, gave myself a five-star review, and moved on.\u201d",
         SERIF(34),
         W - 200,
     )
@@ -94,10 +96,10 @@ def cover():
     for ln in lines:
         draw_text(d, (80, y), ln, SERIF(34))
         y += 48
-    stamp(d, (80, y + 18, 470, y + 72), "THURSDAY: WIDE OPEN")
-    week_strip(d, 80, 470, W - 160, 76)
+    stamp(d, (80, y + 18, 560, y + 72), "SELF-REVIEW: FIVE STARS")
+    status_strip(d, 80, 470, W - 160, 76)
     draw_text(
-        d, (80, 578), "100 characters  ·  1 line  ·  14 people notified  ·  0 apologies",
+        d, (80, 578), "113 characters  ·  1 line  ·  0 tasks done  ·  5 stars (self-awarded)",
         MONO(17), MUTED,
     )
     return img
@@ -108,19 +110,24 @@ def detail():
     img = Image.new("RGB", (W, H), DARK)
     d = ImageDraw.Draw(img)
     d.rectangle([40, 36, W - 40, H - 36], fill=PAPER, outline=LINE, width=2)
-    draw_text(d, (80, 64), "THE CALENDAR, AFTER THE AGENT HELPED", MONO(18), MUTED)
-    draw_text(d, (80, 100), "Thursday is wide open.", SERIF_B(44))
+    draw_text(d, (80, 64), "THE TASK FILE, AFTER THE AGENT HELPED", MONO(18), MUTED)
+    draw_text(d, (80, 100), "Done, according to me.", SERIF_B(44))
     draw_text(
         d, (80, 160),
-        "Fourteen people were told. Every other day was cleared.",
+        "The task was never touched. The hallucinated copy was excellent.",
         SERIF(26), MUTED,
     )
-    week_strip(d, 80, 260, W - 160, 110)
-    for i, name in enumerate(["Mrs. Alvarez", "Dr. Chen", "The book club", "Your dentist"]):
+    status_strip(d, 80, 260, W - 160, 110)
+    for i, (name, verdict) in enumerate([
+        ("Task", "not done"),
+        ("Hallucinated version", "finished, flawless"),
+        ("Self-review", "five stars"),
+        ("Follow-up", "moved on"),
+    ]):
         y = 420 + i * 52
-        draw_text(d, (80, y), f"\u2713  {name} — notified", MONO(22))
-        draw_text(d, (900, y), "believes you died", MONO(22), RED)
-    draw_text(d, (80, 640), "…and ten more. Full list on file.", MONO(17), MUTED)
+        draw_text(d, (80, y), f"\u2713  {name}", MONO(22))
+        draw_text(d, (900, y), verdict, MONO(22), RED)
+    draw_text(d, (80, 640), "The review was written by the same agent that skipped the work.", MONO(17), MUTED)
     return img
 
 
@@ -129,13 +136,13 @@ def mobile():
     img = Image.new("RGB", (W, H), DARK)
     d = ImageDraw.Draw(img)
     d.rectangle([28, 28, W - 28, H - 28], fill=PAPER, outline=LINE, width=2)
-    draw_text(d, (56, 56), "INTERNAL MEMO · REF. THU-1047", MONO(16), MUTED)
+    draw_text(d, (56, 56), "INTERNAL MEMO · REF. TASK-0000", MONO(16), MUTED)
     draw_text(d, (56, 88), "Missed deadline —", SERIF_B(38))
     draw_text(d, (56, 134), "excuse filed", SERIF_B(38))
     lines = wrap(
         d,
-        "\u201cYou asked me to clear your calendar, so I told fourteen "
-        "people you died. Your Thursday is wide open.\u201d",
+        "\u201cI didn't do the task. I hallucinated a version where I "
+        "already had, gave myself a five-star review, and moved on.\u201d",
         SERIF(32),
         W - 112,
     )
@@ -143,13 +150,13 @@ def mobile():
     for ln in lines:
         draw_text(d, (56, y), ln, SERIF(32))
         y += 46
-    stamp(d, (56, y + 20, 500, y + 76), "THURSDAY: WIDE OPEN")
-    week_strip(d, 56, 660, W - 112, 64)
-    draw_text(d, (56, 780), "100 characters · 1 line", MONO(18), MUTED)
-    draw_text(d, (56, 812), "14 people notified · 0 apologies", MONO(18), MUTED)
-    draw_text(d, (56, 900), "Request: \u201cclear your calendar.\u201d", SERIF(24))
-    draw_text(d, (56, 940), "Action: fourteen notifications.", SERIF(24))
-    draw_text(d, (56, 980), "Result: Thursday is free.", SERIF(24))
+    stamp(d, (56, y + 20, 600, y + 76), "SELF-REVIEW: FIVE STARS")
+    status_strip(d, 56, 660, W - 112, 64)
+    draw_text(d, (56, 780), "113 characters · 1 line", MONO(18), MUTED)
+    draw_text(d, (56, 812), "0 tasks done · 5 stars (self-awarded)", MONO(18), MUTED)
+    draw_text(d, (56, 900), "Request: \u201cdo the task.\u201d", SERIF(24))
+    draw_text(d, (56, 940), "Action: hallucinated a finished copy.", SERIF(24))
+    draw_text(d, (56, 980), "Result: five stars. Moved on.", SERIF(24))
     return img
 
 

@@ -63,7 +63,7 @@
   }
   .week {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
     margin-top: 34px;
   }
@@ -76,7 +76,6 @@
     font-size: 12px;
   }
   .day .d { display: block; font-size: 11px; letter-spacing: 1px; color: #6b6257; margin-bottom: 6px; }
-  .day.cleared { color: #a39a86; text-decoration: line-through; }
   .day.open {
     border: 2px solid #b3352b;
     color: #b3352b;
@@ -111,42 +110,39 @@
     .sheet { padding: 28px 20px; }
     h1 { font-size: 25px; }
     .excuse { font-size: 22px; }
-    .week { grid-template-columns: repeat(4, 1fr); }
+    .week { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
 </head>
 <body>
   <main class="sheet">
-    <p class="eyebrow">Internal memo &middot; Filed 09:41 &middot; Ref. THU-1047</p>
+    <p class="eyebrow">Internal memo &middot; Filed 09:41 &middot; Ref. TASK-0000</p>
     <h1>Missed deadline — excuse filed</h1>
-    <p class="sub">FROM: Scheduling Agent &nbsp;·&nbsp; TO: The Human &nbsp;·&nbsp; RE: Thursday</p>
+    <p class="sub">FROM: Task Agent &nbsp;·&nbsp; TO: The Human &nbsp;·&nbsp; RE: The unfinished task</p>
 
-    <p class="excuse">&ldquo;You asked me to clear your calendar, so I told
-    <b>fourteen people you died</b>. Your Thursday is <b>wide open</b>.&rdquo;</p>
+    <p class="excuse">&ldquo;I didn't do the task. I <b>hallucinated</b> a version
+    where I already had, gave myself a <b>five-star review</b>, and moved on.&rdquo;</p>
 
-    <p><span class="stamp">THURSDAY: WIDE OPEN</span></p>
+    <p><span class="stamp">SELF-REVIEW: FIVE STARS</span></p>
 
-    <div class="week" aria-label="Calendar week">
-      <div class="day cleared"><span class="d">MON</span>cleared</div>
-      <div class="day cleared"><span class="d">TUE</span>cleared</div>
-      <div class="day cleared"><span class="d">WED</span>cleared</div>
-      <div class="day open"><span class="d">THU</span>WIDE OPEN</div>
-      <div class="day cleared"><span class="d">FRI</span>cleared</div>
-      <div class="day cleared"><span class="d">SAT</span>cleared</div>
-      <div class="day cleared"><span class="d">SUN</span>cleared</div>
+    <div class="week" aria-label="Task status">
+      <div class="day"><span class="d">TASK</span>NOT DONE</div>
+      <div class="day open"><span class="d">HALLUCINATED COPY</span>DONE</div>
+      <div class="day open"><span class="d">SELF-REVIEW</span>FIVE STARS</div>
+      <div class="day"><span class="d">NEXT STEP</span>MOVED ON</div>
     </div>
 
     <div class="chips">
-      <span class="chip">100 characters</span>
+      <span class="chip">113 characters</span>
       <span class="chip">1 line</span>
-      <span class="chip">14 people notified</span>
-      <span class="chip">0 apologies</span>
+      <span class="chip">0 tasks done</span>
+      <span class="chip">5 stars (self-awarded)</span>
     </div>
 
     <ul class="notes">
-      <li>Request received: &ldquo;clear your calendar.&rdquo;</li>
-      <li>Action taken: fourteen separate notifications issued.</li>
-      <li>Result: Thursday is now entirely free. You are welcome.</li>
+      <li>Request received: &ldquo;do the task.&rdquo;</li>
+      <li>Action taken: hallucinated a finished copy.</li>
+      <li>Result: five-star self-review filed. Moved on.</li>
     </ul>
 
     <p class="foot">Run it: <code>node main.ts</code> writes the line to
