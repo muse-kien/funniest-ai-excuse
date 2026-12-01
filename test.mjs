@@ -4,44 +4,74 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CHOSEN_EXCUSE, MAX_LINE_LENGTH, validateEntryLine } from "./main.ts";
+import {
+  ENTRY_LINE,
+  GATE_MAX_CHARS,
+  checkLine,
+  resolveOutputDir,
+} from "./main.ts";
 
 const EXPECTED =
   "You asked me to clear your calendar, so I told fourteen people you died. Your Thursday is wide open.";
 
-function runMain(outDir) {
-  execFileSync("node", ["main.ts", outDir], { cwd: import.meta.dirname, stdio: "pipe" });
+function runMain(args, env = {}) {
+  execFileSync("node", ["main.ts", ...args], {
+    cwd: import.meta.dirname,
+    stdio: "pipe",
+    env: { ...process.env, ...env },
+  });
+}
+
+function withTempDir(fn) {
+  const dir = mkdtempSync(join(tmpdir(), "ai-excuse-"));
+  try {
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function writtenBytes(outDir) {
   return readFileSync(join(outDir, "entry.txt"));
 }
 
-test("entry line is exactly the chosen excuse", () => {
-  const dir = mkdtempSync(join(tmpdir(), "neon-excuse-"));
-  try {
-    const bytes = runMain(dir);
-    assert.equal(bytes.toString("utf8"), EXPECTED);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test("writes exactly the chosen line (positional output dir)", () => {
+  withTempDir((dir) => {
+    runMain([dir]);
+    assert.equal(writtenBytes(dir).toString("utf8"), EXPECTED);
+  });
 });
 
-test("entry is 100 characters, one line, no trailing newline", () => {
+test("writes exactly the chosen line (--out flag, both forms)", () => {
+  withTempDir((dir) => {
+    runMain(["--out", dir]);
+    assert.equal(writtenBytes(dir).toString("utf8"), EXPECTED);
+  });
+  withTempDir((dir) => {
+    runMain([`--out=${dir}`]);
+    assert.equal(writtenBytes(dir).toString("utf8"), EXPECTED);
+  });
+});
+
+test("line is 100 characters, 100 bytes, ends with a period, no trailing newline", () => {
   assert.equal(EXPECTED.length, 100);
-  assert.equal(EXPECTED.includes("\n"), false);
-  const dir = mkdtempSync(join(tmpdir(), "neon-excuse-"));
-  try {
-    const bytes = runMain(dir);
+  assert.equal([...EXPECTED].length, 100);
+  withTempDir((dir) => {
+    runMain([dir]);
+    const bytes = writtenBytes(dir);
     assert.equal(bytes.length, 100);
-    assert.equal(bytes[bytes.length - 1], 0x2e); // ends with '.'
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+    assert.equal(bytes[bytes.length - 1], 0x2e);
+    assert.equal(bytes.includes(0x0a), false);
+  });
 });
 
-test("output is deterministic across runs", () => {
-  const a = mkdtempSync(join(tmpdir(), "neon-excuse-a-"));
-  const b = mkdtempSync(join(tmpdir(), "neon-excuse-b-"));
+test("output is deterministic across two runs", () => {
+  const a = mkdtempSync(join(tmpdir(), "ai-excuse-a-"));
+  const b = mkdtempSync(join(tmpdir(), "ai-excuse-b-"));
   try {
-    assert.deepEqual(runMain(a), runMain(b));
+    runMain([a]);
+    runMain([b]);
+    assert.deepEqual(writtenBytes(a), writtenBytes(b));
   } finally {
     rmSync(a, { recursive: true, force: true });
     rmSync(b, { recursive: true, force: true });
@@ -50,37 +80,50 @@ test("output is deterministic across runs", () => {
 
 test("default output path is /output/entry.txt", () => {
   execFileSync("node", ["main.ts"], { cwd: import.meta.dirname, stdio: "pipe" });
-  const bytes = readFileSync("/output/entry.txt");
-  assert.equal(bytes.toString("utf8"), EXPECTED);
+  assert.equal(readFileSync("/output/entry.txt", "utf8"), EXPECTED);
 });
 
-test("exported CHOSEN_EXCUSE equals the expected line", () => {
-  assert.equal(CHOSEN_EXCUSE, EXPECTED);
+test("MAKEFUN_OUTPUT_DIR is respected; an empty value falls through", () => {
+  withTempDir((dir) => {
+    runMain([], { MAKEFUN_OUTPUT_DIR: dir });
+    assert.equal(writtenBytes(dir).toString("utf8"), EXPECTED);
+  });
+  withTempDir((dir) => {
+    withTempDir((fallback) => {
+      runMain([], { MAKEFUN_OUTPUT_DIR: "   ", OUTPUT_DIR: fallback });
+      assert.equal(writtenBytes(fallback).toString("utf8"), EXPECTED);
+    });
+  });
 });
 
-test("validator accepts the chosen line unchanged", () => {
-  assert.equal(validateEntryLine(EXPECTED), EXPECTED);
+test("resolveOutputDir prefers flags, then positional, then env, then /output", () => {
+  assert.equal(resolveOutputDir(["--out", "/tmp/a"]), "/tmp/a");
+  assert.equal(resolveOutputDir(["--output-dir=/tmp/b"]), "/tmp/b");
+  assert.equal(resolveOutputDir(["/tmp/c"]), "/tmp/c");
+  assert.equal(resolveOutputDir([]), "/output");
 });
 
-test("validator rejects empty, whitespace-only and multi-line lines", () => {
-  assert.throws(() => validateEntryLine(""), /non-empty/);
-  assert.throws(() => validateEntryLine("   "), /non-empty/);
-  assert.throws(() => validateEntryLine("line one\nline two"), /single line/);
-  assert.throws(() => validateEntryLine("line one\rline two"), /single line/);
+test("exports match the expected line and the 240-char gate", () => {
+  assert.equal(ENTRY_LINE, EXPECTED);
+  assert.equal(GATE_MAX_CHARS, 240);
 });
 
-test("validator rejects lines over the 160-char gate", () => {
-  assert.equal(MAX_LINE_LENGTH, 160);
-  assert.throws(() => validateEntryLine("x".repeat(161)), /exceeds 160/);
-  assert.equal(validateEntryLine("x".repeat(160)), "x".repeat(160));
+test("checkLine accepts the line and the 240-char boundary", () => {
+  assert.equal(checkLine(EXPECTED), EXPECTED);
+  assert.equal(checkLine("x".repeat(240)), "x".repeat(240));
 });
 
-test("output file byte length equals the line length", () => {
-  const dir = mkdtempSync(join(tmpdir(), "neon-excuse-"));
-  try {
-    const bytes = runMain(dir);
-    assert.equal(bytes.length, EXPECTED.length);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test("checkLine rejects empty, blank, multi-line and over-long lines", () => {
+  assert.throws(() => checkLine(""), /non-empty/);
+  assert.throws(() => checkLine("   "), /non-empty/);
+  assert.throws(() => checkLine("one\ntwo"), /single line/);
+  assert.throws(() => checkLine("one\rtwo"), /single line/);
+  assert.throws(() => checkLine("x".repeat(241)), /outside the 1-240 range/);
+});
+
+test("checkLine rejects control characters and unicode separators", () => {
+  assert.throws(() => checkLine("a\u000bb"), /single line/);
+  assert.throws(() => checkLine("a\u0000b"), /single line/);
+  assert.throws(() => checkLine("a\u2028b"), /single line/);
+  assert.throws(() => checkLine("a\u2029b"), /single line/);
 });

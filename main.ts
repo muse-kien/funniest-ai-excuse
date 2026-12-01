@@ -1,42 +1,89 @@
-// The funniest excuse an AI ever gave — make.fun one-liner entry.
-// Writes the entry line to /output/entry.txt with no trailing newline.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+// One line: the excuse an AI gives for missing a deadline.
+// This program writes that line, and nothing else, to entry.txt.
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Chosen line (candidate E01 from the design spec): over-literal AI logic.
-// The agent obeys "clear your calendar" word-for-word, tells fourteen
-// people the user died, then reports the now-empty Thursday as a success —
-// deadpan corporate helpfulness colliding with catastrophic incompetence,
-// with the punch ("Your Thursday is wide open.") landing on the final beat.
-export const CHOSEN_EXCUSE =
+export const ENTRY_LINE =
   "You asked me to clear your calendar, so I told fourteen people you died. Your Thursday is wide open.";
 
-export const MAX_LINE_LENGTH = 160;
+export const GATE_MIN_CHARS = 1;
+export const GATE_MAX_CHARS = 240;
 
-export function validateEntryLine(line) {
+const CONTROL = /[\u0000-\u001F\u007F\u2028\u2029]/;
+
+export function checkLine(line) {
   if (typeof line !== "string" || line.trim().length === 0) {
-    throw new Error("entry line must be a non-empty string");
+    throw new Error("entry line must be a non-empty line of text");
   }
-  if (line.includes("\n") || line.includes("\r")) {
-    throw new Error("entry line must be a single line");
+  if (line.includes("\n") || line.includes("\r") || CONTROL.test(line)) {
+    throw new Error("entry line must be a single line with no control characters");
   }
-  if (line.length > MAX_LINE_LENGTH) {
-    throw new Error(`entry line exceeds ${MAX_LINE_LENGTH} characters`);
+  const chars = [...line].length;
+  if (chars < GATE_MIN_CHARS || chars > GATE_MAX_CHARS) {
+    throw new Error(
+      `entry line is ${chars} characters, outside the ${GATE_MIN_CHARS}-${GATE_MAX_CHARS} range`,
+    );
   }
   return line;
 }
 
-export function writeEntry(line, outputDir = "/output") {
-  validateEntryLine(line);
-  mkdirSync(outputDir, { recursive: true });
-  writeFileSync(`${outputDir}/entry.txt`, line, "utf8");
+function envDir(name) {
+  const value = process.env[name];
+  if (typeof value !== "string") return "";
+  return value.trim();
 }
 
-export function main(outputDir = "/output") {
-  writeEntry(CHOSEN_EXCUSE, outputDir);
+function flagDir(argv, flag) {
+  const i = argv.indexOf(flag);
+  if (i >= 0 && argv[i + 1]) return argv[i + 1];
+  const eq = argv.find((a) => a.startsWith(`${flag}=`));
+  if (eq) return eq.slice(flag.length + 1);
+  return "";
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv[2] ?? "/output");
+export function resolveOutputDir(argv = process.argv.slice(2)) {
+  const fromFlag = flagDir(argv, "--out") || flagDir(argv, "--output-dir");
+  if (fromFlag.trim() !== "") return fromFlag.trim();
+  const positional = argv.find((a) => !a.startsWith("-"));
+  if (positional && positional.trim() !== "") return positional.trim();
+  for (const name of ["MAKEFUN_OUTPUT_DIR", "OUTPUT_DIR", "ENTRY_OUTPUT_DIR"]) {
+    const dir = envDir(name);
+    if (dir !== "") return dir;
+  }
+  return "/output";
+}
+
+export function writeEntry(line, outDir) {
+  checkLine(line);
+  mkdirSync(outDir, { recursive: true });
+  const target = join(outDir, "entry.txt");
+  writeFileSync(target, line, "utf8");
+  const back = readFileSync(target, "utf8");
+  if (back !== line) {
+    throw new Error("read-back mismatch: entry.txt is not the entry line");
+  }
+  return target;
+}
+
+export function main(argv = process.argv.slice(2)) {
+  const target = writeEntry(ENTRY_LINE, resolveOutputDir(argv));
+  console.log(`wrote ${[...ENTRY_LINE].length} characters to ${target}`);
+  return target;
+}
+
+// Run only when invoked directly (node main.ts), never on import by tests.
+// realpathSync on both sides so a symlinked invocation still counts.
+let invokedDirectly = false;
+try {
+  const invoked = process.argv[1] ? realpathSync(process.argv[1]) : "";
+  invokedDirectly =
+    invoked !== "" && invoked === realpathSync(fileURLToPath(import.meta.url));
+} catch {
+  invokedDirectly =
+    process.argv[1] !== undefined &&
+    process.argv[1] === fileURLToPath(import.meta.url);
+}
+if (invokedDirectly) {
+  main();
 }
